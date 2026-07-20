@@ -1,7 +1,6 @@
 package ru.zaralx.pauth.mixin;
 
 import com.mojang.authlib.GameProfile;
-import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.login.ServerboundHelloPacket;
@@ -13,36 +12,34 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import ru.zaralx.pauth.Config;
 import ru.zaralx.pauth.Pauth;
 import ru.zaralx.pauth.auth.AuthManager;
 import ru.zaralx.pauth.auth.PremiumResolver;
 
-import javax.annotation.Nullable;
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
 
 /**
- * Premium (licensed) account detection on an offline-mode server.
+ * Premium (licensed) account detection on an offline-mode server (1.20.2+ login flow).
  *
- * How it works:
- * 1. handleHello (client sent its username) is intercepted before vanilla logic runs.
- *    The decision "should we attempt premium auth for this name" may require a Mojang API
- *    call, so the packet is cancelled and resolved asynchronously; then handleHello is
- *    re-invoked with the decision cached in {@code pauth$premiumAttempt}.
+ * 1. handleHello (client sent its username) is intercepted before vanilla runs. The decision
+ *    "attempt premium auth?" may need a Mojang API call, so the packet is cancelled and resolved
+ *    asynchronously, then handleHello is re-invoked with the decision cached.
  * 2. A redirect on {@code MinecraftServer#usesAuthentication()} makes vanilla take its own
- *    online-mode branch (encryption request -> client key -> Mojang hasJoined check) for
- *    premium candidates only. Genuine licensed clients pass it; others are kicked by
- *    vanilla with "unverified username".
- * 3. handleAcceptedLogin fires only after a successful login; if the premium path was taken
- *    and the profile is complete (came from the session server), the player is recorded as
- *    verified premium.
+ *    online-mode branch (encryption request -> client key -> Mojang hasJoined) for premium
+ *    candidates only. Genuine licensed clients pass; others are kicked as "unverified username".
+ * 3. startClientVerification(GameProfile) receives the finished profile (real Mojang profile for
+ *    verified premium players); we record the verification there and optionally swap the UUID.
  */
 @Mixin(ServerLoginPacketListenerImpl.class)
 public abstract class ServerLoginPacketListenerImplMixin {
 
     @Shadow @Final MinecraftServer server;
     @Shadow @Final public Connection connection;
-    @Shadow @Nullable GameProfile gameProfile;
 
     @Shadow public abstract void disconnect(Component reason);
 
@@ -82,20 +79,25 @@ public abstract class ServerLoginPacketListenerImplMixin {
         return this.pauth$decision == PremiumResolver.Decision.PREMIUM;
     }
 
-    @Inject(method = "handleAcceptedLogin", at = @At("HEAD"))
-    private void pauth$onAcceptedLogin(CallbackInfo ci) {
-        if (this.server.usesAuthentication()) return;
-        boolean attempted = this.pauth$decision == PremiumResolver.Decision.PREMIUM;
-        if (!attempted || this.gameProfile == null || !this.gameProfile.isComplete()) return;
+    /**
+     * Called with the finished profile for both the premium (post hasJoined) and offline paths.
+     * We only act on premium candidates: record the verification, and optionally replace the real
+     * Mojang UUID with the offline-style one so player data stays stable across auth modes.
+     */
+    @ModifyVariable(method = "startClientVerification", at = @At("HEAD"), argsOnly = true)
+    private GameProfile pauth$onVerify(GameProfile profile) {
+        if (this.server.usesAuthentication()) return profile;
+        if (this.pauth$decision != PremiumResolver.Decision.PREMIUM) return profile;
+        if (profile == null || profile.getId() == null) return profile;
 
         // Session server confirmed this player owns the account
-        AuthManager.onPremiumVerified(this.gameProfile.getName(), this.gameProfile.getId());
+        AuthManager.onPremiumVerified(profile.getName(), profile.getId());
 
-        if (ru.zaralx.pauth.Config.OFFLINE_UUID_FOR_PREMIUM.get()) {
-            GameProfile offline = new GameProfile(
-                    UUIDUtil.createOfflinePlayerUUID(this.gameProfile.getName()), this.gameProfile.getName());
-            offline.getProperties().putAll(this.gameProfile.getProperties());
-            this.gameProfile = offline;
-        }
+        if (!Config.OFFLINE_UUID_FOR_PREMIUM.get()) return profile;
+        GameProfile offline = new GameProfile(
+                UUID.nameUUIDFromBytes(("OfflinePlayer:" + profile.getName()).getBytes(StandardCharsets.UTF_8)),
+                profile.getName());
+        offline.getProperties().putAll(profile.getProperties());
+        return offline;
     }
 }

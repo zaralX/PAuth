@@ -5,19 +5,20 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.event.CommandEvent;
-import net.minecraftforge.event.RegisterCommandsEvent;
-import net.minecraftforge.event.ServerChatEvent;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.item.ItemTossEvent;
-import net.minecraftforge.event.entity.living.LivingAttackEvent;
-import net.minecraftforge.event.entity.player.AttackEntityEvent;
-import net.minecraftforge.event.entity.player.EntityItemPickupEvent;
-import net.minecraftforge.event.entity.player.PlayerEvent;
-import net.minecraftforge.event.entity.player.PlayerInteractEvent;
-import net.minecraftforge.event.level.BlockEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.bus.api.ICancellableEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.CommandEvent;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.ServerChatEvent;
+import net.neoforged.neoforge.event.entity.item.ItemTossEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
+import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import ru.zaralx.pauth.Pauth;
 import ru.zaralx.pauth.auth.AuthManager;
 import ru.zaralx.pauth.command.AuthCommands;
@@ -27,7 +28,7 @@ import ru.zaralx.pauth.data.PlayerEntry;
 import java.util.List;
 import java.util.Set;
 
-@Mod.EventBusSubscriber(modid = Pauth.MODID)
+@EventBusSubscriber(modid = Pauth.MODID)
 public class AuthEvents {
 
     private static final Set<String> ALLOWED_COMMANDS = Set.of("register", "reg", "login", "l");
@@ -45,7 +46,6 @@ public class AuthEvents {
 
         PlayerEntry entry = PlayerDatabase.get(player.getGameProfile().getName());
         if (entry != null && entry.premium) {
-            // Could only get here through the encryption + session server check
             AuthManager.recordLogin(player);
             player.sendSystemMessage(Component.literal("§aЛицензия подтверждена, приятной игры!"));
             return;
@@ -69,9 +69,10 @@ public class AuthEvents {
     }
 
     @SubscribeEvent
-    public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)) return;
-        AuthManager.tick(player);
+    public static void onPlayerTick(PlayerTickEvent.Post event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            AuthManager.tick(player);
+        }
     }
 
     @SubscribeEvent
@@ -95,11 +96,37 @@ public class AuthEvents {
         }
     }
 
-    @SubscribeEvent
-    public static void onInteract(PlayerInteractEvent event) {
-        if (event.isCancelable() && AuthManager.isLocked(event.getEntity())) {
-            event.setCanceled(true);
+    // NeoForge's PlayerInteractEvent is abstract; each concrete subclass must be subscribed
+    // separately (unlike Forge, where subscribing to the base type covered all of them).
+    private static void cancelInteract(PlayerInteractEvent event) {
+        if (event instanceof ICancellableEvent cancellable && AuthManager.isLocked(event.getEntity())) {
+            cancellable.setCanceled(true);
         }
+    }
+
+    @SubscribeEvent
+    public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
+        cancelInteract(event);
+    }
+
+    @SubscribeEvent
+    public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
+        cancelInteract(event);
+    }
+
+    @SubscribeEvent
+    public static void onLeftClickBlock(PlayerInteractEvent.LeftClickBlock event) {
+        cancelInteract(event);
+    }
+
+    @SubscribeEvent
+    public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
+        cancelInteract(event);
+    }
+
+    @SubscribeEvent
+    public static void onEntityInteractSpecific(PlayerInteractEvent.EntityInteractSpecific event) {
+        cancelInteract(event);
     }
 
     @SubscribeEvent
@@ -108,7 +135,7 @@ public class AuthEvents {
     }
 
     @SubscribeEvent
-    public static void onLivingAttack(LivingAttackEvent event) {
+    public static void onLivingDamage(LivingIncomingDamageEvent event) {
         // No damage to or from players in limbo
         if (event.getEntity() instanceof ServerPlayer victim && AuthManager.isLocked(victim)) {
             event.setCanceled(true);
@@ -141,7 +168,9 @@ public class AuthEvents {
     }
 
     @SubscribeEvent
-    public static void onItemPickup(EntityItemPickupEvent event) {
-        if (AuthManager.isLocked(event.getEntity())) event.setCanceled(true);
+    public static void onItemPickup(ItemEntityPickupEvent.Pre event) {
+        if (AuthManager.isLocked(event.getPlayer())) {
+            event.setCanPickup(net.neoforged.neoforge.common.util.TriState.FALSE);
+        }
     }
 }

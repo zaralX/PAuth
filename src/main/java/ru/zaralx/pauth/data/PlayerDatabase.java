@@ -3,7 +3,7 @@ package ru.zaralx.pauth.data;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
-import net.minecraftforge.fml.loading.FMLPaths;
+import net.neoforged.fml.loading.FMLPaths;
 import ru.zaralx.pauth.Pauth;
 
 import java.io.IOException;
