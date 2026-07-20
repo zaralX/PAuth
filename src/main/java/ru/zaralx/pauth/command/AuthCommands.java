@@ -189,7 +189,7 @@ public final class AuthCommands {
         if (online != null) {
             online.connection.disconnect(Component.literal("Ваш аккаунт был сброшен администратором"));
         }
-        ctx.getSource().sendSuccess(() -> Component.literal("Аккаунт " + name + " удалён из базы."), true);
+        ctx.getSource().sendSuccess(Component.literal("Аккаунт " + name + " удалён из базы."), true);
         return 1;
     }
 
@@ -200,7 +200,7 @@ public final class AuthCommands {
             ctx.getSource().sendFailure(Component.literal("Игрок " + name + " не найден в базе."));
             return 0;
         }
-        ctx.getSource().sendSuccess(() -> Component.literal(
+        ctx.getSource().sendSuccess(Component.literal(
                 "Игрок " + entry.name
                         + " | premium: " + entry.premium
                         + " | зарегистрирован: " + (entry.passwordHash != null)
