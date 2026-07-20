@@ -15,7 +15,7 @@ import net.minecraftforge.event.entity.player.AttackEntityEvent;
 import net.minecraftforge.event.entity.player.EntityItemPickupEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
-import net.minecraftforge.event.level.BlockEvent;
+import net.minecraftforge.event.world.BlockEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import ru.zaralx.pauth.Pauth;
@@ -47,13 +47,13 @@ public class AuthEvents {
         if (entry != null && entry.premium) {
             // Could only get here through the encryption + session server check
             AuthManager.recordLogin(player);
-            player.sendSystemMessage(Component.literal("§aЛицензия подтверждена, приятной игры!"));
+            player.sendMessage(new net.minecraft.network.chat.TextComponent("§aЛицензия подтверждена, приятной игры!"), net.minecraft.Util.NIL_UUID);
             return;
         }
         boolean registered = entry != null && entry.passwordHash != null;
         if (registered && AuthManager.sessionValid(entry, player.getIpAddress())) {
             AuthManager.recordLogin(player);
-            player.sendSystemMessage(Component.literal("§aВход выполнен автоматически (сессия восстановлена)."));
+            player.sendMessage(new net.minecraft.network.chat.TextComponent("§aВход выполнен автоматически (сессия восстановлена)."), net.minecraft.Util.NIL_UUID);
             return;
         }
         AuthManager.lock(player, registered);
@@ -78,7 +78,7 @@ public class AuthEvents {
     public static void onChat(ServerChatEvent event) {
         if (AuthManager.isLocked(event.getPlayer())) {
             event.setCanceled(true);
-            event.getPlayer().sendSystemMessage(Component.literal("§cСначала войдите в аккаунт."));
+            event.getPlayer().sendMessage(new net.minecraft.network.chat.TextComponent("§cСначала войдите в аккаунт."), net.minecraft.Util.NIL_UUID);
         }
     }
 
@@ -91,20 +91,20 @@ public class AuthEvents {
         String root = nodes.isEmpty() ? "" : nodes.get(0).getNode().getName();
         if (!ALLOWED_COMMANDS.contains(root)) {
             event.setCanceled(true);
-            player.sendSystemMessage(Component.literal("§cДоступны только /login и /register."));
+            player.sendMessage(new net.minecraft.network.chat.TextComponent("§cДоступны только /login и /register."), net.minecraft.Util.NIL_UUID);
         }
     }
 
     @SubscribeEvent
     public static void onInteract(PlayerInteractEvent event) {
-        if (event.isCancelable() && AuthManager.isLocked(event.getEntity())) {
+        if (event.isCancelable() && AuthManager.isLocked(event.getPlayer())) {
             event.setCanceled(true);
         }
     }
 
     @SubscribeEvent
     public static void onAttackEntity(AttackEntityEvent event) {
-        if (AuthManager.isLocked(event.getEntity())) event.setCanceled(true);
+        if (AuthManager.isLocked(event.getPlayer())) event.setCanceled(true);
     }
 
     @SubscribeEvent
@@ -136,12 +136,12 @@ public class AuthEvents {
     public static void onItemToss(ItemTossEvent event) {
         if (AuthManager.isLocked(event.getPlayer())) {
             event.setCanceled(true);
-            event.getPlayer().getInventory().add(event.getEntity().getItem());
+            event.getPlayer().getInventory().add(event.getEntityItem().getItem());
         }
     }
 
     @SubscribeEvent
     public static void onItemPickup(EntityItemPickupEvent event) {
-        if (AuthManager.isLocked(event.getEntity())) event.setCanceled(true);
+        if (AuthManager.isLocked(event.getPlayer())) event.setCanceled(true);
     }
 }

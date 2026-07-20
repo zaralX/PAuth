@@ -63,21 +63,21 @@ public final class AuthCommands {
         String confirm = StringArgumentType.getString(ctx, "confirm");
 
         if (!AuthManager.isLocked(player)) {
-            player.sendSystemMessage(Component.literal("§aВы уже вошли в аккаунт."));
+            player.sendMessage(new net.minecraft.network.chat.TextComponent("§aВы уже вошли в аккаунт."), net.minecraft.Util.NIL_UUID);
             return 0;
         }
         PlayerEntry entry = PlayerDatabase.get(player.getGameProfile().getName());
         if (entry != null && entry.passwordHash != null) {
-            player.sendSystemMessage(Component.literal("§cВы уже зарегистрированы, используйте /login <пароль>."));
+            player.sendMessage(new net.minecraft.network.chat.TextComponent("§cВы уже зарегистрированы, используйте /login <пароль>."), net.minecraft.Util.NIL_UUID);
             return 0;
         }
         if (!password.equals(confirm)) {
-            player.sendSystemMessage(Component.literal("§cПароли не совпадают."));
+            player.sendMessage(new net.minecraft.network.chat.TextComponent("§cПароли не совпадают."), net.minecraft.Util.NIL_UUID);
             return 0;
         }
         if (password.length() < Config.MIN_PASSWORD_LENGTH.get()) {
-            player.sendSystemMessage(Component.literal(
-                    "§cПароль слишком короткий (минимум " + Config.MIN_PASSWORD_LENGTH.get() + " символа)."));
+            player.sendMessage(new net.minecraft.network.chat.TextComponent(
+                    "§cПароль слишком короткий (минимум " + Config.MIN_PASSWORD_LENGTH.get() + " символа)."), net.minecraft.Util.NIL_UUID);
             return 0;
         }
 
@@ -90,7 +90,7 @@ public final class AuthCommands {
                 created.passwordHash = hash;
                 created.registeredAtMs = System.currentTimeMillis();
                 AuthManager.authenticate(player);
-                player.sendSystemMessage(Component.literal("§aРегистрация успешна, приятной игры!"));
+                player.sendMessage(new net.minecraft.network.chat.TextComponent("§aРегистрация успешна, приятной игры!"), net.minecraft.Util.NIL_UUID);
             });
         });
         return 1;
@@ -101,12 +101,12 @@ public final class AuthCommands {
         String password = StringArgumentType.getString(ctx, "password");
 
         if (!AuthManager.isLocked(player)) {
-            player.sendSystemMessage(Component.literal("§aВы уже вошли в аккаунт."));
+            player.sendMessage(new net.minecraft.network.chat.TextComponent("§aВы уже вошли в аккаунт."), net.minecraft.Util.NIL_UUID);
             return 0;
         }
         PlayerEntry entry = PlayerDatabase.get(player.getGameProfile().getName());
         if (entry == null || entry.passwordHash == null) {
-            player.sendSystemMessage(Component.literal("§cВы не зарегистрированы: /register <пароль> <пароль>."));
+            player.sendMessage(new net.minecraft.network.chat.TextComponent("§cВы не зарегистрированы: /register <пароль> <пароль>."), net.minecraft.Util.NIL_UUID);
             return 0;
         }
 
@@ -120,15 +120,15 @@ public final class AuthCommands {
                 if (locked == null) return;
                 if (ok) {
                     AuthManager.authenticate(player);
-                    player.sendSystemMessage(Component.literal("§aВход выполнен, приятной игры!"));
+                    player.sendMessage(new net.minecraft.network.chat.TextComponent("§aВход выполнен, приятной игры!"), net.minecraft.Util.NIL_UUID);
                 } else {
                     locked.attempts++;
                     int left = Config.MAX_LOGIN_ATTEMPTS.get() - locked.attempts;
                     if (left <= 0) {
-                        player.connection.disconnect(Component.literal("Слишком много неверных попыток входа"));
+                        player.connection.disconnect(new net.minecraft.network.chat.TextComponent("Слишком много неверных попыток входа"));
                     } else {
-                        player.sendSystemMessage(Component.literal(
-                                "§cНеверный пароль! Осталось попыток: " + left));
+                        player.sendMessage(new net.minecraft.network.chat.TextComponent(
+                                "§cНеверный пароль! Осталось попыток: " + left), net.minecraft.Util.NIL_UUID);
                     }
                 }
             });
@@ -142,16 +142,16 @@ public final class AuthCommands {
         String newPassword = StringArgumentType.getString(ctx, "new");
 
         if (AuthManager.isLocked(player)) {
-            player.sendSystemMessage(Component.literal("§cСначала войдите в аккаунт."));
+            player.sendMessage(new net.minecraft.network.chat.TextComponent("§cСначала войдите в аккаунт."), net.minecraft.Util.NIL_UUID);
             return 0;
         }
         PlayerEntry entry = PlayerDatabase.get(player.getGameProfile().getName());
         if (entry == null || entry.passwordHash == null) {
-            player.sendSystemMessage(Component.literal("§cУ вас нет пароля (premium-аккаунт)."));
+            player.sendMessage(new net.minecraft.network.chat.TextComponent("§cУ вас нет пароля (premium-аккаунт)."), net.minecraft.Util.NIL_UUID);
             return 0;
         }
         if (newPassword.length() < Config.MIN_PASSWORD_LENGTH.get()) {
-            player.sendSystemMessage(Component.literal("§cНовый пароль слишком короткий."));
+            player.sendMessage(new net.minecraft.network.chat.TextComponent("§cНовый пароль слишком короткий."), net.minecraft.Util.NIL_UUID);
             return 0;
         }
 
@@ -163,7 +163,7 @@ public final class AuthCommands {
             server.execute(() -> {
                 if (player.hasDisconnected()) return;
                 if (!ok) {
-                    player.sendSystemMessage(Component.literal("§cНеверный старый пароль."));
+                    player.sendMessage(new net.minecraft.network.chat.TextComponent("§cНеверный старый пароль."), net.minecraft.Util.NIL_UUID);
                     return;
                 }
                 PlayerEntry current = PlayerDatabase.get(player.getGameProfile().getName());
@@ -171,7 +171,7 @@ public final class AuthCommands {
                     current.passwordHash = newHash;
                     PlayerDatabase.save();
                 }
-                player.sendSystemMessage(Component.literal("§aПароль изменён."));
+                player.sendMessage(new net.minecraft.network.chat.TextComponent("§aПароль изменён."), net.minecraft.Util.NIL_UUID);
             });
         });
         return 1;
@@ -181,15 +181,15 @@ public final class AuthCommands {
         String name = StringArgumentType.getString(ctx, "name");
         PlayerEntry entry = PlayerDatabase.get(name);
         if (entry == null) {
-            ctx.getSource().sendFailure(Component.literal("Игрок " + name + " не найден в базе."));
+            ctx.getSource().sendFailure(new net.minecraft.network.chat.TextComponent("Игрок " + name + " не найден в базе."));
             return 0;
         }
         PlayerDatabase.remove(name);
         ServerPlayer online = ctx.getSource().getServer().getPlayerList().getPlayerByName(name);
         if (online != null) {
-            online.connection.disconnect(Component.literal("Ваш аккаунт был сброшен администратором"));
+            online.connection.disconnect(new net.minecraft.network.chat.TextComponent("Ваш аккаунт был сброшен администратором"));
         }
-        ctx.getSource().sendSuccess(() -> Component.literal("Аккаунт " + name + " удалён из базы."), true);
+        ctx.getSource().sendSuccess(new net.minecraft.network.chat.TextComponent("Аккаунт " + name + " удалён из базы."), true);
         return 1;
     }
 
@@ -197,10 +197,10 @@ public final class AuthCommands {
         String name = StringArgumentType.getString(ctx, "name");
         PlayerEntry entry = PlayerDatabase.get(name);
         if (entry == null) {
-            ctx.getSource().sendFailure(Component.literal("Игрок " + name + " не найден в базе."));
+            ctx.getSource().sendFailure(new net.minecraft.network.chat.TextComponent("Игрок " + name + " не найден в базе."));
             return 0;
         }
-        ctx.getSource().sendSuccess(() -> Component.literal(
+        ctx.getSource().sendSuccess(new net.minecraft.network.chat.TextComponent(
                 "Игрок " + entry.name
                         + " | premium: " + entry.premium
                         + " | зарегистрирован: " + (entry.passwordHash != null)

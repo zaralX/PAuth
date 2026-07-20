@@ -1,7 +1,6 @@
 package ru.zaralx.pauth.mixin;
 
 import com.mojang.authlib.GameProfile;
-import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.login.ServerboundHelloPacket;
@@ -58,10 +57,10 @@ public abstract class ServerLoginPacketListenerImplMixin {
         if (this.pauth$resolving) return; // duplicate hello while resolving
         this.pauth$resolving = true;
 
-        PremiumResolver.resolve(packet.name()).thenAccept(decision -> {
+        PremiumResolver.resolve(packet.getGameProfile().getName()).thenAccept(decision -> {
             if (!this.connection.isConnected()) return;
             if (decision == PremiumResolver.Decision.DISCONNECT) {
-                this.disconnect(Component.literal(
+                this.disconnect(new net.minecraft.network.chat.TextComponent(
                         "Не удалось проверить лицензию (сервис Mojang недоступен). Попробуйте зайти чуть позже."));
                 return;
             }
@@ -69,8 +68,8 @@ public abstract class ServerLoginPacketListenerImplMixin {
             try {
                 ((ServerLoginPacketListenerImpl) (Object) this).handleHello(packet);
             } catch (Exception e) {
-                Pauth.LOGGER.error("PAuth: login failed for {}", packet.name(), e);
-                this.disconnect(Component.literal("PAuth: internal login error"));
+                Pauth.LOGGER.error("PAuth: login failed for {}", packet.getGameProfile().getName(), e);
+                this.disconnect(new net.minecraft.network.chat.TextComponent("PAuth: internal login error"));
             }
         });
     }
@@ -93,7 +92,9 @@ public abstract class ServerLoginPacketListenerImplMixin {
 
         if (ru.zaralx.pauth.Config.OFFLINE_UUID_FOR_PREMIUM.get()) {
             GameProfile offline = new GameProfile(
-                    UUIDUtil.createOfflinePlayerUUID(this.gameProfile.getName()), this.gameProfile.getName());
+                    java.util.UUID.nameUUIDFromBytes(
+                            ("OfflinePlayer:" + this.gameProfile.getName()).getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                    this.gameProfile.getName());
             offline.getProperties().putAll(this.gameProfile.getProperties());
             this.gameProfile = offline;
         }

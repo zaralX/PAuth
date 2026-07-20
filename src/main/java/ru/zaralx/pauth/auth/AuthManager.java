@@ -93,7 +93,7 @@ public final class AuthManager {
 
         long now = System.currentTimeMillis();
         if (now - locked.lockedAtMs > Config.LOGIN_TIMEOUT_SECONDS.get() * 1000L) {
-            player.connection.disconnect(Component.literal("Время на вход истекло"));
+            player.connection.disconnect(new net.minecraft.network.chat.TextComponent("Время на вход истекло"));
             return;
         }
         if (now - locked.lastReminderMs > 10_000) {
@@ -109,9 +109,9 @@ public final class AuthManager {
 
     private static void sendPrompt(ServerPlayer player, boolean registered) {
         if (registered) {
-            player.sendSystemMessage(Component.literal("§eВойдите в аккаунт: §6/login <пароль>"));
+            player.sendMessage(new net.minecraft.network.chat.TextComponent("§eВойдите в аккаунт: §6/login <пароль>"), net.minecraft.Util.NIL_UUID);
         } else {
-            player.sendSystemMessage(Component.literal("§eЗарегистрируйтесь: §6/register <пароль> <пароль>"));
+            player.sendMessage(new net.minecraft.network.chat.TextComponent("§eЗарегистрируйтесь: §6/register <пароль> <пароль>"), net.minecraft.Util.NIL_UUID);
         }
     }
 }
