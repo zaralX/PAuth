@@ -1,5 +1,6 @@
 package ru.zaralx.pauth.auth;
 
+import ru.zaralx.pauth.i18n.Messages;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -93,7 +94,7 @@ public final class AuthManager {
 
         long now = System.currentTimeMillis();
         if (now - locked.lockedAtMs > Config.LOGIN_TIMEOUT_SECONDS.get() * 1000L) {
-            player.connection.disconnect(new net.minecraft.network.chat.TextComponent("Время на вход истекло"));
+            player.connection.disconnect(new net.minecraft.network.chat.TextComponent(Messages.t(Messages.Key.LOGIN_TIMEOUT)));
             return;
         }
         if (now - locked.lastReminderMs > 10_000) {
@@ -109,9 +110,9 @@ public final class AuthManager {
 
     private static void sendPrompt(ServerPlayer player, boolean registered) {
         if (registered) {
-            player.sendMessage(new net.minecraft.network.chat.TextComponent("§eВойдите в аккаунт: §6/login <пароль>"), net.minecraft.Util.NIL_UUID);
+            player.sendMessage(new net.minecraft.network.chat.TextComponent(Messages.t(Messages.Key.PROMPT_LOGIN)), net.minecraft.Util.NIL_UUID);
         } else {
-            player.sendMessage(new net.minecraft.network.chat.TextComponent("§eЗарегистрируйтесь: §6/register <пароль> <пароль>"), net.minecraft.Util.NIL_UUID);
+            player.sendMessage(new net.minecraft.network.chat.TextComponent(Messages.t(Messages.Key.PROMPT_REGISTER)), net.minecraft.Util.NIL_UUID);
         }
     }
 }
